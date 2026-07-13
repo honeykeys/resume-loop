@@ -15,13 +15,36 @@ KEYWORDS="${2:-${RESUME%.md}.keywords.txt}"
 
 mkdir -p "$ROOT/out"
 
+# COMPACT=1 renders the one-pager profile (10.2pt, tight margins and block spacing).
+# FONTSIZE / MARGIN env vars override either profile's defaults.
+if [[ "${COMPACT:-0}" == "1" ]]; then
+  FS="${FONTSIZE:-10.2pt}"; MX="${MARGIN:-0.6in}"; MY="${MARGIN:-0.5in}"
+  HEADER='#set text(hyphenate: false)
+#set block(spacing: 0.55em)
+#show heading: set block(above: 0.85em, below: 0.4em)
+#show heading.where(level: 1): set text(size: 14.5pt)
+#show heading.where(level: 2): set text(size: 11pt)'
+else
+  FS="${FONTSIZE:-11pt}"; MX="${MARGIN:-0.7in}"; MY="${MARGIN:-0.7in}"
+  HEADER='#set text(hyphenate: false)'
+fi
+
 pandoc "$RESUME" \
   --pdf-engine=typst \
   -V mainfont="New Computer Modern" \
-  -V fontsize=11pt \
-  -V margin-x=0.7in -V margin-y=0.7in \
-  -V header-includes='#set text(hyphenate: false)' \
+  -V fontsize="$FS" \
+  -V margin-x="$MX" -V margin-y="$MY" \
+  -V header-includes="$HEADER" \
   -o "$OUT"
+
+# One-pagers must actually be one page.
+if [[ "${COMPACT:-0}" == "1" ]] && command -v pdfinfo >/dev/null; then
+  PAGES="$(pdfinfo "$OUT" | awk '/^Pages:/{print $2}')"
+  if [[ "$PAGES" != "1" ]]; then
+    echo "FAIL: compact render produced $PAGES pages (must be 1) — trim content" >&2
+    exit 1
+  fi
+fi
 
 echo "render: $OUT" >&2
 
